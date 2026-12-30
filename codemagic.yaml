@@ -1,18 +1,40 @@
-
-
 workflows:
   fanbus-android:
     name: FANBUS Android Build
     max_build_duration: 60
     instance_type: mac_mini_m2
+
     environment:
       flutter: stable
+
     scripts:
-      - name: Install dependencies
-        script: flutter pub get
-      - name: Analyze
-        script: flutter analyze
-      - name: Build APK
-        script: flutter build apk --release
+      - name: Prepare and build FANBUS
+        script: |
+          set -eu
+          cd "$CM_BUILD_DIR"
+
+          test -f FANBUS_MVP_Project.zip
+          unzip -q FANBUS_MVP_Project.zip -d .fanbus_source
+
+          SOURCE="$CM_BUILD_DIR/.fanbus_source/fanbus_project"
+          APP="$CM_BUILD_DIR/fanbus_build"
+
+          test -f "$SOURCE/pubspec.yaml"
+          test -f "$SOURCE/lib/main.dart"
+
+          flutter create \
+            --empty \
+            --platforms=android \
+            --project-name=fanbus \
+            "$APP"
+
+          cp "$SOURCE/pubspec.yaml" "$APP/pubspec.yaml"
+          cp -R "$SOURCE/lib/." "$APP/lib/"
+
+          cd "$APP"
+          flutter pub get
+          flutter analyze
+          flutter build apk --release
+
     artifacts:
-      - build/app/outputs/flutter-apk/*.apk
+      - fanbus_build/build/app/outputs/flutter-apk/*.apk
