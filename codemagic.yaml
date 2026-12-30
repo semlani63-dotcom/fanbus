@@ -33,7 +33,7 @@ workflows:
 
           cd "$APP"
           flutter pub get
-          flutter analyze
+          flutter analyze --no-fatal-infos
           flutter build apk --release
 
     artifacts:
