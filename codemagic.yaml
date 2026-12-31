@@ -1,4 +1,5 @@
-# FANBUS r28 application admin and preserved web admin. Use as codemagic.yaml in the existing repository.
+# FANBUS r30 ZIP-based repository workflow. Use this file as codemagic.yaml beside FANBUS-SOURCE.zip.
+# The YAML inside the ZIP is for an already-extracted source tree, not this repository layout.
 # Upload FANBUS-SOURCE.zip beside it. No new repository is required.
 # Builds an internal-test APK and packages the admin site; does not deploy the site or database.
 workflows:
@@ -30,7 +31,7 @@ workflows:
         script: |
           set -eu
           ARCHIVE="$CM_BUILD_DIR/FANBUS-SOURCE.zip"
-          SOURCE="$CM_BUILD_DIR/fanbus_source_r11"
+          SOURCE="$CM_BUILD_DIR/fanbus_source_r30"
           APP="$CM_BUILD_DIR/fanbus_build"
           if [ ! -f "$ARCHIVE" ]; then
             echo 'Missing FANBUS-SOURCE.zip beside codemagic.yaml. Do not rename the archive.'
