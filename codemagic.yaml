@@ -1,21 +1,34 @@
-# FANBUS r3 work-in-progress verification only. This workflow does not deploy
-# Supabase, assign an administrator, publish admin/, or certify product readiness.
+# FANBUS r5 ZIP-based internal-test build. No backend or admin deployment.
+# Upload the original r4 ZIP beside this file, then save this file as codemagic.yaml.
 workflows:
   fanbus-android:
-    name: FANBUS Android verification
+    name: FANBUS Android verification from ZIP
     max_build_duration: 60
     instance_type: mac_mini_m2
     environment:
       flutter: 3.50.4
     scripts:
-      - name: Prepare isolated Android workspace
+      - name: Extract r4 ZIP and prepare isolated Android workspace
         script: |
           set -eu
-          SOURCE="$CM_BUILD_DIR"
+          ARCHIVE="$CM_BUILD_DIR/FANBUS-r4-BUILD-FIX-SOURCE-ONLY-w6n8.zip"
+          SOURCE="$CM_BUILD_DIR/fanbus_source_r4"
           APP="$CM_BUILD_DIR/fanbus_build"
-          test -f "$SOURCE/pubspec.yaml"
-          test -f "$SOURCE/lib/main.dart"
+          if [ ! -f "$ARCHIVE" ]; then
+            echo 'Missing source ZIP: upload FANBUS-r4-BUILD-FIX-SOURCE-ONLY-w6n8.zip beside codemagic.yaml without extracting or renaming it.'
+            exit 1
+          fi
+          test ! -e "$SOURCE"
           test ! -e "$APP"
+          unzip -t "$ARCHIVE"
+          mkdir "$SOURCE"
+          unzip -q "$ARCHIVE" -d "$SOURCE"
+          for REQUIRED in pubspec.yaml lib/main.dart test/fanbus_test.dart platform/android-release-manifest.xml; do
+            if [ ! -f "$SOURCE/$REQUIRED" ]; then
+              echo "Missing required source path in ZIP: $REQUIRED"
+              exit 1
+            fi
+          done
           flutter create --empty --platforms=android --project-name=fanbus "$APP"
           cp "$SOURCE/pubspec.yaml" "$APP/pubspec.yaml"
           cp -R "$SOURCE/lib/." "$APP/lib/"
