@@ -10,6 +10,7 @@ workflows:
       groups:
         - fanbus_config
       flutter: 3.50.4
+      java: 21
     scripts:
       - name: Check required variable presence before project generation
         script: |
