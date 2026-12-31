@@ -1,4 +1,4 @@
-# FANBUS r11 application admin and preserved web admin. Use as codemagic.yaml in the existing repository.
+# FANBUS r28 application admin and preserved web admin. Use as codemagic.yaml in the existing repository.
 # Upload FANBUS-SOURCE.zip beside it. No new repository is required.
 # Builds an internal-test APK and packages the admin site; does not deploy the site or database.
 workflows:
@@ -51,15 +51,24 @@ workflows:
           test ! -e "$CHECK"
           mkdir -p "$CHECK/tool" "$CHECK/lib/data"
           cp "$SOURCE/tool/check_configuration.dart" "$CHECK/tool/"
+          cp "$SOURCE/tool/check_release_readiness.dart" "$CHECK/tool/"
+          cp "$SOURCE/tool/published_documents_check.dart" "$CHECK/tool/"
+          cp "$SOURCE/tool/email_service_check.dart" "$CHECK/tool/"
+          cp "$SOURCE/tool/guest_service_check.dart" "$CHECK/tool/"
+          cp "$SOURCE/lib/data/guest_readiness.dart" "$CHECK/lib/data/"
+          cp "$SOURCE/lib/data/legal_document_record.dart" "$CHECK/lib/data/"
           cp "$SOURCE/lib/data/configuration_validation.dart" "$CHECK/lib/data/"
           cd "$CHECK"
+          dart run tool/check_release_readiness.dart "$SOURCE"
           dart run tool/check_configuration.dart
           mkdir -p "$CM_BUILD_DIR/fanbus_artifacts"
           cd "$SOURCE/admin"
-          zip -q "$CM_BUILD_DIR/fanbus_artifacts/FANBUS-admin-site.zip" index.html admin.js config.js helpers.js styles.css
+          zip -qr "$CM_BUILD_DIR/fanbus_artifacts/FANBUS-admin-site.zip" index.html admin.js config.js helpers.js styles.css fanbus-logo-r15.png terms.html privacy.html legal-api.js legal-page.js fonts
           flutter create --empty --platforms=android --project-name=fanbus "$APP"
           cp "$SOURCE/pubspec.yaml" "$APP/pubspec.yaml"
           cp -R "$SOURCE/lib/." "$APP/lib/"
+          mkdir -p "$APP/assets"
+          cp -R "$SOURCE/assets/." "$APP/assets/"
           mkdir -p "$APP/test" "$APP/android/app/src/release"
           cp -R "$SOURCE/test/." "$APP/test/"
           test ! -e "$APP/android/app/src/release/AndroidManifest.xml"
