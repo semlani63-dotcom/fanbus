@@ -1,40 +1,56 @@
+# FANBUS r3 work-in-progress verification only. This workflow does not deploy
+# Supabase, assign an administrator, publish admin/, or certify product readiness.
 workflows:
   fanbus-android:
-    name: FANBUS Android Build
+    name: FANBUS Android verification
     max_build_duration: 60
     instance_type: mac_mini_m2
-
     environment:
-      flutter: stable
-
+      flutter: 3.50.4
     scripts:
-      - name: Prepare and build FANBUS
+      - name: Prepare isolated Android workspace
         script: |
           set -eu
-          cd "$CM_BUILD_DIR"
-
-          test -f FANBUS_MVP_Project.zip
-          unzip -q FANBUS_MVP_Project.zip -d .fanbus_source
-
-          SOURCE="$CM_BUILD_DIR/.fanbus_source/fanbus_project"
+          SOURCE="$CM_BUILD_DIR"
           APP="$CM_BUILD_DIR/fanbus_build"
-
           test -f "$SOURCE/pubspec.yaml"
           test -f "$SOURCE/lib/main.dart"
-
-          flutter create \
-            --empty \
-            --platforms=android \
-            --project-name=fanbus \
-            "$APP"
-
+          test ! -e "$APP"
+          flutter create --empty --platforms=android --project-name=fanbus "$APP"
           cp "$SOURCE/pubspec.yaml" "$APP/pubspec.yaml"
           cp -R "$SOURCE/lib/." "$APP/lib/"
-
+          mkdir -p "$APP/test" "$APP/android/app/src/release"
+          cp "$SOURCE/test/fanbus_test.dart" "$APP/test/fanbus_test.dart"
+          test ! -e "$APP/android/app/src/release/AndroidManifest.xml"
+          cp "$SOURCE/platform/android-release-manifest.xml" "$APP/android/app/src/release/AndroidManifest.xml"
           cd "$APP"
+          flutter --version
           flutter pub get
-          flutter analyze --no-fatal-infos
-          flutter build apk --release
-
+      - name: Analyze source and execute Flutter tests
+        script: |
+          set -eu
+          cd "$CM_BUILD_DIR/fanbus_build"
+          flutter analyze --no-fatal-infos lib
+          flutter test test/fanbus_test.dart
+      - name: Build configured internal-test APK
+        script: |
+          set -eu
+          test -n "${FANBUS_SUPABASE_URL:-}"
+          case "${FANBUS_SUPABASE_URL}" in
+            https://*) ;;
+            *) echo 'HTTPS application endpoint required'; exit 1 ;;
+          esac
+          case "${FANBUS_PUBLISHABLE_KEY:-}" in
+            sb_publishable_*) ;;
+            *) echo 'Public publishable key required; no secret key is accepted'; exit 1 ;;
+          esac
+          cd "$CM_BUILD_DIR/fanbus_build"
+          test -n "${FANBUS_MAP_TILE_URL:-}"
+          test -n "${FANBUS_MAP_ATTRIBUTION:-}"
+          flutter build apk --release \
+            --dart-define="FANBUS_SUPABASE_URL=$FANBUS_SUPABASE_URL" \
+            --dart-define="FANBUS_PUBLISHABLE_KEY=$FANBUS_PUBLISHABLE_KEY" \
+            --dart-define="FANBUS_MAP_TILE_URL=$FANBUS_MAP_TILE_URL" \
+            --dart-define="FANBUS_MAP_ATTRIBUTION=$FANBUS_MAP_ATTRIBUTION"
     artifacts:
       - fanbus_build/build/app/outputs/flutter-apk/*.apk
