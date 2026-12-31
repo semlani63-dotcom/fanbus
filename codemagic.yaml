@@ -1,96 +1,88 @@
+# FANBUS r11 application admin and preserved web admin. Use as codemagic.yaml in the existing repository.
+# Upload FANBUS-SOURCE.zip beside it. No new repository is required.
+# Builds an internal-test APK and packages the admin site; does not deploy the site or database.
 workflows:
   fanbus-android:
-    name: FANBUS Android verification from ZIP
+    name: FANBUS unified Android and admin verification
     max_build_duration: 60
     instance_type: mac_mini_m2
-
     environment:
       groups:
         - fanbus_config
       flutter: 3.50.4
-
     scripts:
-      - name: Extract r4 ZIP and prepare isolated Android workspace
+      - name: Check required variable presence before project generation
         script: |
           set -eu
-          ARCHIVE="$CM_BUILD_DIR/FANBUS-r4-BUILD-FIX-SOURCE-ONLY-w6n8.zip"
-          SOURCE="$CM_BUILD_DIR/fanbus_source_r4"
-          APP="$CM_BUILD_DIR/fanbus_build"
-
-          if [ ! -f "$ARCHIVE" ]; then
-            echo 'Missing source ZIP: FANBUS-r4-BUILD-FIX-SOURCE-ONLY-w6n8.zip'
+          MISSING=0
+          for NAME in FANBUS_SUPABASE_URL FANBUS_PUBLISHABLE_KEY FANBUS_MAP_TILE_URL FANBUS_MAP_ATTRIBUTION; do
+            if [ -z "${!NAME:-}" ]; then
+              printf 'Missing required variable: %s (group: fanbus_config)\n' "$NAME"
+              MISSING=1
+            fi
+          done
+          if [ "$MISSING" -ne 0 ]; then
+            echo 'Required configuration is missing. Values were not printed.'
             exit 1
           fi
-
+      - name: Validate configuration and prepare unified source
+        script: |
+          set -eu
+          ARCHIVE="$CM_BUILD_DIR/FANBUS-SOURCE.zip"
+          SOURCE="$CM_BUILD_DIR/fanbus_source_r11"
+          APP="$CM_BUILD_DIR/fanbus_build"
+          if [ ! -f "$ARCHIVE" ]; then
+            echo 'Missing FANBUS-SOURCE.zip beside codemagic.yaml. Do not rename the archive.'
+            exit 1
+          fi
           test ! -e "$SOURCE"
           test ! -e "$APP"
-
           unzip -t "$ARCHIVE"
           mkdir "$SOURCE"
           unzip -q "$ARCHIVE" -d "$SOURCE"
-
-          for REQUIRED in pubspec.yaml lib/main.dart test/fanbus_test.dart platform/android-release-manifest.xml; do
+          for REQUIRED in pubspec.yaml lib/main.dart lib/data/configuration_validation.dart tool/check_configuration.dart lib/screens/admin_screen.dart lib/data/admin_repository.dart lib/data/supabase_admin_api.dart test/admin_repository_test.dart test/fanbus_test.dart test/configuration_test.dart platform/android-release-manifest.xml admin/index.html admin/admin.js admin/config.js admin/helpers.js admin/styles.css; do
             if [ ! -f "$SOURCE/$REQUIRED" ]; then
               echo "Missing required source path in ZIP: $REQUIRED"
               exit 1
             fi
           done
-
+          CHECK="$CM_BUILD_DIR/fanbus_configuration_check"
+          test ! -e "$CHECK"
+          mkdir -p "$CHECK/tool" "$CHECK/lib/data"
+          cp "$SOURCE/tool/check_configuration.dart" "$CHECK/tool/"
+          cp "$SOURCE/lib/data/configuration_validation.dart" "$CHECK/lib/data/"
+          cd "$CHECK"
+          dart run tool/check_configuration.dart
+          mkdir -p "$CM_BUILD_DIR/fanbus_artifacts"
+          cd "$SOURCE/admin"
+          zip -q "$CM_BUILD_DIR/fanbus_artifacts/FANBUS-admin-site.zip" index.html admin.js config.js helpers.js styles.css
           flutter create --empty --platforms=android --project-name=fanbus "$APP"
           cp "$SOURCE/pubspec.yaml" "$APP/pubspec.yaml"
           cp -R "$SOURCE/lib/." "$APP/lib/"
-
           mkdir -p "$APP/test" "$APP/android/app/src/release"
-          cp "$SOURCE/test/fanbus_test.dart" "$APP/test/fanbus_test.dart"
-
+          cp -R "$SOURCE/test/." "$APP/test/"
           test ! -e "$APP/android/app/src/release/AndroidManifest.xml"
           cp "$SOURCE/platform/android-release-manifest.xml" "$APP/android/app/src/release/AndroidManifest.xml"
-
           cd "$APP"
           flutter --version
           flutter pub get
-
-      - name: Analyze source and execute Flutter tests
+      - name: Analyze source and execute all Flutter tests
         script: |
           set -eu
           cd "$CM_BUILD_DIR/fanbus_build"
-          flutter analyze --no-fatal-infos lib
-          flutter test test/fanbus_test.dart
-
+          flutter analyze --no-fatal-infos lib test
+          flutter test test
       - name: Build configured internal-test APK
         script: |
           set -eu
-
-          MISSING=0
-          for NAME in FANBUS_SUPABASE_URL FANBUS_PUBLISHABLE_KEY FANBUS_MAP_TILE_URL FANBUS_MAP_ATTRIBUTION; do
-            if [ -z "${!NAME:-}" ]; then
-              printf 'Missing required variable: %s (Codemagic group: fanbus_config)\n' "$NAME"
-              MISSING=1
-            fi
-          done
-
-          if [ "$MISSING" -ne 0 ]; then
-            echo 'Configure the missing variables. No values were printed.'
-            exit 1
-          fi
-
-          case "${FANBUS_SUPABASE_URL}" in
-            https://*) ;;
-            *) echo 'HTTPS application endpoint required'; exit 1 ;;
-          esac
-
-          case "${FANBUS_PUBLISHABLE_KEY}" in
-            sb_publishable_*) ;;
-            *) echo 'Public publishable key required; no secret key is accepted'; exit 1 ;;
-          esac
-
+          cd "$CM_BUILD_DIR/fanbus_configuration_check"
+          dart run tool/check_configuration.dart
           cd "$CM_BUILD_DIR/fanbus_build"
-
           flutter build apk --release \
             --dart-define="FANBUS_SUPABASE_URL=$FANBUS_SUPABASE_URL" \
             --dart-define="FANBUS_PUBLISHABLE_KEY=$FANBUS_PUBLISHABLE_KEY" \
             --dart-define="FANBUS_MAP_TILE_URL=$FANBUS_MAP_TILE_URL" \
             --dart-define="FANBUS_MAP_ATTRIBUTION=$FANBUS_MAP_ATTRIBUTION"
-
     artifacts:
       - fanbus_build/build/app/outputs/flutter-apk/*.apk
+      - fanbus_artifacts/FANBUS-admin-site.zip
