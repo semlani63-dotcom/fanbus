@@ -1,4 +1,4 @@
-# FANBUS r30 ZIP-based repository workflow. Use this file as codemagic.yaml beside FANBUS-SOURCE.zip.
+# FANBUS r31 ZIP-based repository workflow. Use this file as codemagic.yaml beside FANBUS-SOURCE.zip.
 # The YAML inside the ZIP is for an already-extracted source tree, not this repository layout.
 # Upload FANBUS-SOURCE.zip beside it. No new repository is required.
 # Builds an internal-test APK and packages the admin site; does not deploy the site or database.
