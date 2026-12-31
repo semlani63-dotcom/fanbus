@@ -1,0 +1,170 @@
+{
+  "kind": "local helper execution and structural checks; no database or browser runtime",
+  "checks": [
+    {
+      "name": "invalid amount null",
+      "passed": true
+    },
+    {
+      "name": "invalid amount undefined",
+      "passed": true
+    },
+    {
+      "name": "invalid amount ",
+      "passed": true
+    },
+    {
+      "name": "invalid amount 0",
+      "passed": true
+    },
+    {
+      "name": "invalid amount -1",
+      "passed": true
+    },
+    {
+      "name": "invalid amount NaN",
+      "passed": true
+    },
+    {
+      "name": "invalid amount Infinity",
+      "passed": true
+    },
+    {
+      "name": "invalid amount 1.001",
+      "passed": true
+    },
+    {
+      "name": "invalid amount 10000000000",
+      "passed": true
+    },
+    {
+      "name": "valid amount 1",
+      "passed": true
+    },
+    {
+      "name": "valid amount 100.25",
+      "passed": true
+    },
+    {
+      "name": "valid amount 0.01",
+      "passed": true
+    },
+    {
+      "name": "valid amount 9999999999.99",
+      "passed": true
+    },
+    {
+      "name": "publishable config",
+      "passed": true
+    },
+    {
+      "name": "unsafe config rejected http://example.com",
+      "passed": true
+    },
+    {
+      "name": "unsafe config rejected https://user:pass@example.com",
+      "passed": true
+    },
+    {
+      "name": "unsafe config rejected https://example.com/path",
+      "passed": true
+    },
+    {
+      "name": "unsafe config rejected https://example.com",
+      "passed": true
+    },
+    {
+      "name": "unsafe config rejected ",
+      "passed": true
+    },
+    {
+      "name": "bad path ../bus.jpg",
+      "passed": true
+    },
+    {
+      "name": "bad path uid/../bus.jpg",
+      "passed": true
+    },
+    {
+      "name": "bad path uid//bus.jpg",
+      "passed": true
+    },
+    {
+      "name": "bad path uid/",
+      "passed": true
+    },
+    {
+      "name": "path escaping",
+      "passed": true
+    },
+    {
+      "name": "null price label",
+      "passed": true
+    },
+    {
+      "name": "invalid date",
+      "passed": true
+    },
+    {
+      "name": "timeout uncertainty",
+      "passed": true
+    },
+    {
+      "name": "DOM bindings",
+      "passed": true
+    },
+    {
+      "name": "no innerHTML",
+      "passed": true
+    },
+    {
+      "name": "no persistent token store",
+      "passed": true
+    },
+    {
+      "name": "all tables RLS",
+      "passed": true
+    },
+    {
+      "name": "pinned definer search_path",
+      "passed": true
+    },
+    {
+      "name": "singleton admin",
+      "passed": true
+    },
+    {
+      "name": "2010 database limit",
+      "passed": true
+    },
+    {
+      "name": "manual verification in database",
+      "passed": true
+    },
+    {
+      "name": "no numeric default price",
+      "passed": true
+    },
+    {
+      "name": "idempotency constraint",
+      "passed": true
+    },
+    {
+      "name": "activation lock",
+      "passed": true
+    },
+    {
+      "name": "private photos",
+      "passed": true
+    }
+  ],
+  "passed": 39,
+  "failed": 0,
+  "notRun": [
+    "PostgreSQL execution",
+    "Supabase auth/RLS over HTTP",
+    "browser rendering",
+    "Flutter/APK build",
+    "deployment"
+  ]
+}

@@ -1,0 +1,193 @@
+{
+  "adminSimulation": {
+    "kind": "actual admin.js executed with a synthetic DOM and mocked HTTP; not browser or live authorization testing",
+    "checks": [
+      {
+        "name": "non-admin session cleared",
+        "passed": true
+      },
+      {
+        "name": "non-admin cannot reach dashboard",
+        "passed": true
+      },
+      {
+        "name": "non-admin does not fetch driver data",
+        "passed": true
+      },
+      {
+        "name": "password input cleared",
+        "passed": true
+      },
+      {
+        "name": "admin dashboard shown",
+        "passed": true
+      },
+      {
+        "name": "session memory assigned",
+        "passed": true
+      },
+      {
+        "name": "blank monthly price preserved",
+        "passed": true
+      },
+      {
+        "name": "blank annual price preserved",
+        "passed": true
+      },
+      {
+        "name": "unconfigured activation disabled",
+        "passed": true
+      },
+      {
+        "name": "empty driver page honest",
+        "passed": true
+      },
+      {
+        "name": "configured prices sent",
+        "passed": true
+      },
+      {
+        "name": "invalid price not saved",
+        "passed": true
+      },
+      {
+        "name": "invalid price error shown",
+        "passed": true
+      },
+      {
+        "name": "driver name rendered as text",
+        "passed": true
+      },
+      {
+        "name": "pending driver activation disabled",
+        "passed": true
+      },
+      {
+        "name": "review RPC sent",
+        "passed": true
+      },
+      {
+        "name": "approved driver activation enabled",
+        "passed": true
+      },
+      {
+        "name": "activation dialog opens",
+        "passed": true
+      },
+      {
+        "name": "payment starts unchecked",
+        "passed": true
+      },
+      {
+        "name": "no activation without verification",
+        "passed": true
+      },
+      {
+        "name": "failed activation keeps request identity",
+        "passed": true
+      },
+      {
+        "name": "failed activation remains open",
+        "passed": true
+      },
+      {
+        "name": "successful activation closes dialog",
+        "passed": true
+      },
+      {
+        "name": "successful activation clears selection",
+        "passed": true
+      },
+      {
+        "name": "retry request identity unchanged",
+        "passed": true
+      },
+      {
+        "name": "pending trip has explicit review controls",
+        "passed": true
+      },
+      {
+        "name": "administrator approval changes fixture publication",
+        "passed": true
+      },
+      {
+        "name": "reviewed trip has no second approval toolbar",
+        "passed": true
+      },
+      {
+        "name": "admin location panel renders actual mocked reading",
+        "passed": true
+      },
+      {
+        "name": "admin stop uses server RPC and re-reads state",
+        "passed": true
+      },
+      {
+        "name": "failed review disables stale action controls",
+        "passed": true
+      },
+      {
+        "name": "empty payment destination remains empty",
+        "passed": true
+      },
+      {
+        "name": "payment version read before saving",
+        "passed": true
+      },
+      {
+        "name": "invalid WhatsApp does not reach settings RPC",
+        "passed": true
+      },
+      {
+        "name": "settings RPC gets explicit operator values",
+        "passed": true
+      },
+      {
+        "name": "settings save advances and re-reads version",
+        "passed": true
+      },
+      {
+        "name": "saving instructions does not activate subscriptions",
+        "passed": true
+      },
+      {
+        "name": "failed settings save invalidates old version",
+        "passed": true
+      },
+      {
+        "name": "unknown settings outcome cannot blindly retry",
+        "passed": true
+      },
+      {
+        "name": "reading settings recovers saved values",
+        "passed": true
+      },
+      {
+        "name": "explicitly clearing both fields hides instructions",
+        "passed": true
+      },
+      {
+        "name": "logout clears payment values and version",
+        "passed": true
+      },
+      {
+        "name": "logout clears GPS and trip panel",
+        "passed": true
+      },
+      {
+        "name": "logout clears memory",
+        "passed": true
+      },
+      {
+        "name": "logout clears driver data",
+        "passed": true
+      },
+      {
+        "name": "logout hides dashboard",
+        "passed": true
+      }
+    ],
+    "passed": 46,
+    "failed": 0
+  }
+}
