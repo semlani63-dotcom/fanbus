@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- HTTPS backend access for internal-test release APKs. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Explicit driver opt-in, foreground only. No background-location permission. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+</manifest>
