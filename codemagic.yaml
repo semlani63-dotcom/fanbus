@@ -1,99 +1,93 @@
-# FANBUS r31 ZIP-based repository workflow. Use this file as codemagic.yaml beside FANBUS-SOURCE.zip.
-# The YAML inside the ZIP is for an already-extracted source tree, not this repository layout.
-# Upload FANBUS-SOURCE.zip beside it. No new repository is required.
-# Builds an internal-test APK and packages the admin site; does not deploy the site or database.
+# FANBUS r59: verification only. No APK, deployment, live database checks or publishing.
+# Place beside FANBUS-VERIFY.zip in the existing repository.
+# The existing FANBUS-SOURCE.zip is not read or replaced by this workflow.
 workflows:
-  fanbus-android:
-    name: FANBUS unified Android and admin verification
+  fanbus-tests-only:
+    name: FANBUS analysis and tests only
     max_build_duration: 60
     instance_type: mac_mini_m2
     environment:
-      groups:
-        - fanbus_config
       flutter: 3.50.4
-      java: 21
+      node: lts
+    cache:
+      cache_paths:
+        - ~/.pub-cache
     scripts:
-      - name: Check required variable presence before project generation
+      - name: Extract the isolated verification package
         script: |
           set -eu
-          MISSING=0
-          for NAME in FANBUS_SUPABASE_URL FANBUS_PUBLISHABLE_KEY FANBUS_MAP_TILE_URL FANBUS_MAP_ATTRIBUTION; do
-            if [ -z "${!NAME:-}" ]; then
-              printf 'Missing required variable: %s (group: fanbus_config)\n' "$NAME"
-              MISSING=1
-            fi
-          done
-          if [ "$MISSING" -ne 0 ]; then
-            echo 'Required configuration is missing. Values were not printed.'
-            exit 1
-          fi
-      - name: Validate configuration and prepare unified source
-        script: |
-          set -eu
-          ARCHIVE="$CM_BUILD_DIR/FANBUS-SOURCE.zip"
-          SOURCE="$CM_BUILD_DIR/fanbus_source_r30"
-          APP="$CM_BUILD_DIR/fanbus_build"
-          if [ ! -f "$ARCHIVE" ]; then
-            echo 'Missing FANBUS-SOURCE.zip beside codemagic.yaml. Do not rename the archive.'
-            exit 1
-          fi
+          ARCHIVE="$CM_BUILD_DIR/FANBUS-VERIFY.zip"
+          SOURCE="$CM_BUILD_DIR/fanbus_verify_r59"
+          test -s "$ARCHIVE"
           test ! -e "$SOURCE"
-          test ! -e "$APP"
           unzip -t "$ARCHIVE"
           mkdir "$SOURCE"
           unzip -q "$ARCHIVE" -d "$SOURCE"
-          for REQUIRED in pubspec.yaml lib/main.dart lib/data/configuration_validation.dart tool/check_configuration.dart lib/screens/admin_screen.dart lib/data/admin_repository.dart lib/data/supabase_admin_api.dart test/admin_repository_test.dart test/fanbus_test.dart test/configuration_test.dart platform/android-release-manifest.xml admin/index.html admin/admin.js admin/config.js admin/helpers.js admin/styles.css; do
-            if [ ! -f "$SOURCE/$REQUIRED" ]; then
-              echo "Missing required source path in ZIP: $REQUIRED"
+          test -s "$SOURCE/pubspec.yaml"
+          test -s "$SOURCE/lib/main.dart"
+          test -s "$SOURCE/lib/widgets/compact_page.dart"
+          test -s "$SOURCE/test/compact_page_test.dart"
+          test -s "$SOURCE/test/complete_navigation_test.dart"
+          test -s "$SOURCE/test/asset_decode_test.dart"
+          for ASSET in assets/optimized/fanbus-logo.png assets/optimized/supporter-background.jpg assets/optimized/owner-background.jpg assets/optimized/stadiums-collage.jpg assets/optimized/stadiums/nelson-mandela.jpg assets/optimized/stadiums/miloud-hadefi.jpg assets/optimized/stadiums/ali-la-pointe.jpg assets/optimized/stadiums/hocine-ait-ahmed.jpg assets/baridimob.png assets/cib-logo.png assets/legal_documents.json assets/stadium-articles.json assets/fonts/Tajawal-Regular.ttf assets/fonts/Tajawal-Medium.ttf assets/fonts/Tajawal-Bold.ttf assets/fonts/Tajawal-ExtraBold.ttf assets/fonts/Tajawal-Black.ttf; do
+            if [ ! -s "$SOURCE/$ASSET" ]; then
+              printf 'Missing required test asset: %s\n' "$ASSET"
               exit 1
             fi
           done
-          CHECK="$CM_BUILD_DIR/fanbus_configuration_check"
-          test ! -e "$CHECK"
-          mkdir -p "$CHECK/tool" "$CHECK/lib/data"
-          cp "$SOURCE/tool/check_configuration.dart" "$CHECK/tool/"
-          cp "$SOURCE/tool/check_release_readiness.dart" "$CHECK/tool/"
-          cp "$SOURCE/tool/published_documents_check.dart" "$CHECK/tool/"
-          cp "$SOURCE/tool/email_service_check.dart" "$CHECK/tool/"
-          cp "$SOURCE/tool/guest_service_check.dart" "$CHECK/tool/"
-          cp "$SOURCE/lib/data/guest_readiness.dart" "$CHECK/lib/data/"
-          cp "$SOURCE/lib/data/legal_document_record.dart" "$CHECK/lib/data/"
-          cp "$SOURCE/lib/data/configuration_validation.dart" "$CHECK/lib/data/"
-          cd "$CHECK"
-          dart run tool/check_release_readiness.dart "$SOURCE"
-          dart run tool/check_configuration.dart
-          mkdir -p "$CM_BUILD_DIR/fanbus_artifacts"
-          cd "$SOURCE/admin"
-          zip -qr "$CM_BUILD_DIR/fanbus_artifacts/FANBUS-admin-site.zip" index.html admin.js config.js helpers.js styles.css fanbus-logo-r15.png terms.html privacy.html legal-api.js legal-page.js fonts
-          flutter create --empty --platforms=android --project-name=fanbus "$APP"
-          cp "$SOURCE/pubspec.yaml" "$APP/pubspec.yaml"
-          cp -R "$SOURCE/lib/." "$APP/lib/"
-          mkdir -p "$APP/assets"
-          cp -R "$SOURCE/assets/." "$APP/assets/"
-          mkdir -p "$APP/test" "$APP/android/app/src/release"
-          cp -R "$SOURCE/test/." "$APP/test/"
-          test ! -e "$APP/android/app/src/release/AndroidManifest.xml"
-          cp "$SOURCE/platform/android-release-manifest.xml" "$APP/android/app/src/release/AndroidManifest.xml"
-          cd "$APP"
+          printf '%s\n' "$SOURCE" > "$CM_BUILD_DIR/fanbus_verify_source_path.txt"
+          mkdir -p "$CM_BUILD_DIR/fanbus_test_results"
+      - name: Check website syntax and owner confirmation regression tests
+        script: |
+          set -eu
+          SOURCE="$(cat "$CM_BUILD_DIR/fanbus_verify_source_path.txt")"
+          cd "$SOURCE/public-web"
+          find . -type f \( -name '*.js' -o -name '*.mjs' \) -print > "$CM_BUILD_DIR/fanbus_test_results/web-scripts.txt"
+          while IFS= read -r SCRIPT; do
+            node --check "$SCRIPT"
+          done < "$CM_BUILD_DIR/fanbus_test_results/web-scripts.txt"
+          set +e
+          node --test tests/owner-confirmation.test.mjs tests/map-config.test.mjs > "$CM_BUILD_DIR/fanbus_test_results/web-tests.log" 2>&1
+          WEB_STATUS=$?
+          set -e
+          cat "$CM_BUILD_DIR/fanbus_test_results/web-tests.log"
+          exit "$WEB_STATUS"
+      - name: Resolve Flutter test dependencies
+        script: |
+          set -eu
+          SOURCE="$(cat "$CM_BUILD_DIR/fanbus_verify_source_path.txt")"
+          cd "$SOURCE"
           flutter --version
           flutter pub get
-      - name: Analyze source and execute all Flutter tests
+      - name: Analyze and run every Flutter test, preserving both exit statuses
         script: |
           set -eu
-          cd "$CM_BUILD_DIR/fanbus_build"
-          flutter analyze --no-fatal-infos lib test
-          flutter test test
-      - name: Build configured internal-test APK
-        script: |
-          set -eu
-          cd "$CM_BUILD_DIR/fanbus_configuration_check"
-          dart run tool/check_configuration.dart
-          cd "$CM_BUILD_DIR/fanbus_build"
-          flutter build apk --release \
-            --dart-define="FANBUS_SUPABASE_URL=$FANBUS_SUPABASE_URL" \
-            --dart-define="FANBUS_PUBLISHABLE_KEY=$FANBUS_PUBLISHABLE_KEY" \
-            --dart-define="FANBUS_MAP_TILE_URL=$FANBUS_MAP_TILE_URL" \
-            --dart-define="FANBUS_MAP_ATTRIBUTION=$FANBUS_MAP_ATTRIBUTION"
+          SOURCE="$(cat "$CM_BUILD_DIR/fanbus_verify_source_path.txt")"
+          RESULTS="$CM_BUILD_DIR/fanbus_test_results"
+          cd "$SOURCE"
+          set +e
+          flutter analyze --no-fatal-infos lib test > "$RESULTS/analyze.log" 2>&1
+          ANALYZE_STATUS=$?
+          cat "$RESULTS/analyze.log"
+          flutter test --machine test > "$RESULTS/flutter.json" 2> "$RESULTS/flutter-stderr.log"
+          TEST_STATUS=$?
+          set -e
+          if [ ! -s "$RESULTS/flutter.json" ]; then
+            echo 'Flutter did not produce a machine-readable test report.' >> "$RESULTS/flutter-stderr.log"
+            TEST_STATUS=1
+          fi
+          cat "$RESULTS/flutter-stderr.log"
+          printf 'analyze_exit=%s\ntest_exit=%s\n' "$ANALYZE_STATUS" "$TEST_STATUS" > "$RESULTS/status.txt"
+          cat "$RESULTS/status.txt"
+          if [ "$ANALYZE_STATUS" -ne 0 ] || [ "$TEST_STATUS" -ne 0 ]; then
+            echo 'Verification failed. Inspect the analysis log and Flutter test report. No APK or deployment was attempted.'
+            exit 1
+          fi
+          echo 'Analysis and Flutter tests passed. This is not a device, live booking or deployment test.'
+        test_report: fanbus_test_results/flutter.json
     artifacts:
-      - fanbus_build/build/app/outputs/flutter-apk/*.apk
-      - fanbus_artifacts/FANBUS-admin-site.zip
+      - fanbus_test_results/analyze.log
+      - fanbus_test_results/flutter.json
+      - fanbus_test_results/flutter-stderr.log
+      - fanbus_test_results/status.txt
+      - fanbus_test_results/web-tests.log
