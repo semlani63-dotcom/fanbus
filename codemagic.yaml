@@ -1,3 +1,5 @@
+# FANBUS r61: repository workflows. Source ZIP must be r61. No automatic deployment.
+# Keep FANBUS-VERIFY.zip for the preserved tests-only workflow.
 # FANBUS r59: verification only. No APK, deployment, live database checks or publishing.
 # Place beside FANBUS-VERIFY.zip in the existing repository.
 # The existing FANBUS-SOURCE.zip is not read or replaced by this workflow.
@@ -91,3 +93,114 @@ workflows:
       - fanbus_test_results/flutter-stderr.log
       - fanbus_test_results/status.txt
       - fanbus_test_results/web-tests.log
+
+  fanbus-android:
+    name: FANBUS APK and public website package
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      groups:
+        - fanbus_config
+      flutter: 3.50.4
+      java: 21
+      node: lts
+    cache:
+      cache_paths:
+        - ~/.pub-cache
+        - ~/.gradle/caches
+    scripts:
+      - name: Extract complete r61 source and validate configuration
+        script: |
+          set -eu
+          SOURCE="$CM_BUILD_DIR/fanbus_source_r61"
+          ARCHIVE="$CM_BUILD_DIR/FANBUS-SOURCE.zip"
+          test -s "$ARCHIVE"
+          test ! -e "$SOURCE"
+          unzip -t "$ARCHIVE"
+          mkdir "$SOURCE"
+          unzip -q "$ARCHIVE" -d "$SOURCE"
+          test -s "$SOURCE/docs/HANDOFF_R61_AR.md"
+          MEDIA="$CM_BUILD_DIR/FANBUS-MEDIA.zip"
+          test -s "$MEDIA"
+          unzip -t "$MEDIA"
+          unzip -q "$MEDIA" -d "$SOURCE"
+          test -s "$SOURCE/pubspec.yaml"
+          cd "$SOURCE"
+          dart tool/check_configuration.dart
+          dart tool/check_release_readiness.dart "$SOURCE"
+          bash tool/restore_shared_assets.sh "$SOURCE"
+      - name: Prepare and check the public website without deployment
+        script: |
+          set -eu
+          SOURCE="$CM_BUILD_DIR/fanbus_source_r61"
+          RESULTS="$CM_BUILD_DIR/fanbus_build_results"
+          mkdir -p "$RESULTS"
+          cd "$SOURCE/public-web"
+          find . -type f \( -name '*.js' -o -name '*.mjs' \) -print > "$RESULTS/web-scripts.txt"
+          while IFS= read -r SCRIPT; do node --check "$SCRIPT"; done < "$RESULTS/web-scripts.txt"
+          node --test tests/owner-confirmation.test.mjs tests/map-config.test.mjs > "$RESULTS/web-tests.log" 2>&1 || { cat "$RESULTS/web-tests.log"; exit 1; }
+          cat "$RESULTS/web-tests.log"
+          node build-config.mjs
+          node package-site.mjs "$CM_BUILD_DIR/fanbus_public_web_r61"
+          mkdir -p "$CM_BUILD_DIR/fanbus_artifacts"
+          cd "$CM_BUILD_DIR/fanbus_public_web_r61"
+          zip -qr "$CM_BUILD_DIR/fanbus_artifacts/FANBUS-public-web.zip" .
+          unzip -t "$CM_BUILD_DIR/fanbus_artifacts/FANBUS-public-web.zip"
+      - name: Create isolated Android project from the complete source
+        script: |
+          set -eu
+          SOURCE="$CM_BUILD_DIR/fanbus_source_r61"
+          APP="$CM_BUILD_DIR/fanbus_android_r61"
+          test ! -e "$APP"
+          flutter create --empty --platforms=android --project-name=fanbus "$APP"
+          cp "$SOURCE/pubspec.yaml" "$APP/pubspec.yaml"
+          cp -R "$SOURCE/lib" "$APP/"
+          cp -R "$SOURCE/assets" "$APP/"
+          cp -R "$SOURCE/test" "$APP/"
+          mkdir -p "$APP/android/app/src/release"
+          test ! -e "$APP/android/app/src/release/AndroidManifest.xml"
+          cp "$SOURCE/platform/android-release-manifest.xml" "$APP/android/app/src/release/AndroidManifest.xml"
+          cd "$APP"
+          flutter --version
+          flutter pub get
+      - name: Keep analysis and test failure reporting before APK generation
+        script: |
+          set -eu
+          cd "$CM_BUILD_DIR/fanbus_android_r61"
+          RESULTS="$CM_BUILD_DIR/fanbus_build_results"
+          set +e
+          flutter analyze --no-fatal-infos lib test > "$RESULTS/analyze.log" 2>&1
+          ANALYZE_STATUS=$?
+          flutter test --machine test > "$RESULTS/flutter.json" 2> "$RESULTS/flutter-stderr.log"
+          TEST_STATUS=$?
+          set -e
+          if [ ! -s "$RESULTS/flutter.json" ]; then TEST_STATUS=1; fi
+          cat "$RESULTS/analyze.log"
+          cat "$RESULTS/flutter-stderr.log"
+          printf 'analyze_exit=%s\ntest_exit=%s\n' "$ANALYZE_STATUS" "$TEST_STATUS" > "$RESULTS/status.txt"
+          cat "$RESULTS/status.txt"
+          test "$ANALYZE_STATUS" -eq 0
+          test "$TEST_STATUS" -eq 0
+        test_report: fanbus_build_results/flutter.json
+      - name: Build internal-test release APKs for each Android architecture
+        script: |
+          set -eu
+          cd "$CM_BUILD_DIR/fanbus_source_r61"
+          dart tool/check_configuration.dart
+          cd "$CM_BUILD_DIR/fanbus_android_r61"
+          flutter build apk --release --split-per-abi \
+            --dart-define="FANBUS_SUPABASE_URL=$FANBUS_SUPABASE_URL" \
+            --dart-define="FANBUS_PUBLISHABLE_KEY=$FANBUS_PUBLISHABLE_KEY" \
+            --dart-define="FANBUS_MAP_TILE_URL=$FANBUS_MAP_TILE_URL" \
+            --dart-define="FANBUS_MAP_ATTRIBUTION=$FANBUS_MAP_ATTRIBUTION"
+          for ABI in armeabi-v7a arm64-v8a x86_64; do
+            test -s "build/app/outputs/flutter-apk/app-$ABI-release.apk"
+          done
+    artifacts:
+      - fanbus_android_r61/build/app/outputs/flutter-apk/*.apk
+      - fanbus_artifacts/FANBUS-public-web.zip
+      - fanbus_build_results/analyze.log
+      - fanbus_build_results/flutter.json
+      - fanbus_build_results/flutter-stderr.log
+      - fanbus_build_results/status.txt
+      - fanbus_build_results/web-tests.log
