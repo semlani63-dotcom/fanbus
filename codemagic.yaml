@@ -1,101 +1,8 @@
-# FANBUS r61: repository workflows. Source ZIP must be r61. No automatic deployment.
-# Keep FANBUS-VERIFY.zip for the preserved tests-only workflow.
-# FANBUS r59: verification only. No APK, deployment, live database checks or publishing.
-# Place beside FANBUS-VERIFY.zip in the existing repository.
-# The existing FANBUS-SOURCE.zip is not read or replaced by this workflow.
+# One complete project extracted at the repository root. No nested SOURCE, MEDIA or VERIFY archive.
+# Produces an internal-test universal APK and public website files, never deploys.
 workflows:
-  fanbus-tests-only:
-    name: FANBUS analysis and tests only
-    max_build_duration: 60
-    instance_type: mac_mini_m2
-    environment:
-      flutter: 3.50.4
-      node: lts
-    cache:
-      cache_paths:
-        - ~/.pub-cache
-    scripts:
-      - name: Extract the isolated verification package
-        script: |
-          set -eu
-          ARCHIVE="$CM_BUILD_DIR/FANBUS-VERIFY.zip"
-          SOURCE="$CM_BUILD_DIR/fanbus_verify_r59"
-          test -s "$ARCHIVE"
-          test ! -e "$SOURCE"
-          unzip -t "$ARCHIVE"
-          mkdir "$SOURCE"
-          unzip -q "$ARCHIVE" -d "$SOURCE"
-          test -s "$SOURCE/pubspec.yaml"
-          test -s "$SOURCE/lib/main.dart"
-          test -s "$SOURCE/lib/widgets/compact_page.dart"
-          test -s "$SOURCE/test/compact_page_test.dart"
-          test -s "$SOURCE/test/complete_navigation_test.dart"
-          test -s "$SOURCE/test/asset_decode_test.dart"
-          for ASSET in assets/optimized/fanbus-logo.png assets/optimized/supporter-background.jpg assets/optimized/owner-background.jpg assets/optimized/stadiums-collage.jpg assets/optimized/stadiums/nelson-mandela.jpg assets/optimized/stadiums/miloud-hadefi.jpg assets/optimized/stadiums/ali-la-pointe.jpg assets/optimized/stadiums/hocine-ait-ahmed.jpg assets/baridimob.png assets/cib-logo.png assets/legal_documents.json assets/stadium-articles.json assets/fonts/Tajawal-Regular.ttf assets/fonts/Tajawal-Medium.ttf assets/fonts/Tajawal-Bold.ttf assets/fonts/Tajawal-ExtraBold.ttf assets/fonts/Tajawal-Black.ttf; do
-            if [ ! -s "$SOURCE/$ASSET" ]; then
-              printf 'Missing required test asset: %s\n' "$ASSET"
-              exit 1
-            fi
-          done
-          printf '%s\n' "$SOURCE" > "$CM_BUILD_DIR/fanbus_verify_source_path.txt"
-          mkdir -p "$CM_BUILD_DIR/fanbus_test_results"
-      - name: Check website syntax and owner confirmation regression tests
-        script: |
-          set -eu
-          SOURCE="$(cat "$CM_BUILD_DIR/fanbus_verify_source_path.txt")"
-          cd "$SOURCE/public-web"
-          find . -type f \( -name '*.js' -o -name '*.mjs' \) -print > "$CM_BUILD_DIR/fanbus_test_results/web-scripts.txt"
-          while IFS= read -r SCRIPT; do
-            node --check "$SCRIPT"
-          done < "$CM_BUILD_DIR/fanbus_test_results/web-scripts.txt"
-          set +e
-          node --test tests/owner-confirmation.test.mjs tests/map-config.test.mjs > "$CM_BUILD_DIR/fanbus_test_results/web-tests.log" 2>&1
-          WEB_STATUS=$?
-          set -e
-          cat "$CM_BUILD_DIR/fanbus_test_results/web-tests.log"
-          exit "$WEB_STATUS"
-      - name: Resolve Flutter test dependencies
-        script: |
-          set -eu
-          SOURCE="$(cat "$CM_BUILD_DIR/fanbus_verify_source_path.txt")"
-          cd "$SOURCE"
-          flutter --version
-          flutter pub get
-      - name: Analyze and run every Flutter test, preserving both exit statuses
-        script: |
-          set -eu
-          SOURCE="$(cat "$CM_BUILD_DIR/fanbus_verify_source_path.txt")"
-          RESULTS="$CM_BUILD_DIR/fanbus_test_results"
-          cd "$SOURCE"
-          set +e
-          flutter analyze --no-fatal-infos lib test > "$RESULTS/analyze.log" 2>&1
-          ANALYZE_STATUS=$?
-          cat "$RESULTS/analyze.log"
-          flutter test --machine test > "$RESULTS/flutter.json" 2> "$RESULTS/flutter-stderr.log"
-          TEST_STATUS=$?
-          set -e
-          if [ ! -s "$RESULTS/flutter.json" ]; then
-            echo 'Flutter did not produce a machine-readable test report.' >> "$RESULTS/flutter-stderr.log"
-            TEST_STATUS=1
-          fi
-          cat "$RESULTS/flutter-stderr.log"
-          printf 'analyze_exit=%s\ntest_exit=%s\n' "$ANALYZE_STATUS" "$TEST_STATUS" > "$RESULTS/status.txt"
-          cat "$RESULTS/status.txt"
-          if [ "$ANALYZE_STATUS" -ne 0 ] || [ "$TEST_STATUS" -ne 0 ]; then
-            echo 'Verification failed. Inspect the analysis log and Flutter test report. No APK or deployment was attempted.'
-            exit 1
-          fi
-          echo 'Analysis and Flutter tests passed. This is not a device, live booking or deployment test.'
-        test_report: fanbus_test_results/flutter.json
-    artifacts:
-      - fanbus_test_results/analyze.log
-      - fanbus_test_results/flutter.json
-      - fanbus_test_results/flutter-stderr.log
-      - fanbus_test_results/status.txt
-      - fanbus_test_results/web-tests.log
-
   fanbus-android:
-    name: FANBUS APK and public website package
+    name: FANBUS complete app and website
     max_build_duration: 60
     instance_type: mac_mini_m2
     environment:
@@ -109,48 +16,49 @@ workflows:
         - ~/.pub-cache
         - ~/.gradle/caches
     scripts:
-      - name: Extract complete r61 source and validate configuration
+      - name: Prepare the complete project from the repository root
         script: |
           set -eu
-          SOURCE="$CM_BUILD_DIR/fanbus_source_r61"
-          ARCHIVE="$CM_BUILD_DIR/FANBUS-SOURCE.zip"
-          test -s "$ARCHIVE"
+          SOURCE="$CM_BUILD_DIR/fanbus_complete"
+          test -s "$CM_BUILD_DIR/pubspec.yaml"
+          test -s "$CM_BUILD_DIR/docs/HANDOFF_R78_CONSISTENCY_AR.md"
           test ! -e "$SOURCE"
-          unzip -t "$ARCHIVE"
           mkdir "$SOURCE"
-          unzip -q "$ARCHIVE" -d "$SOURCE"
-          test -s "$SOURCE/docs/HANDOFF_R61_AR.md"
-          MEDIA="$CM_BUILD_DIR/FANBUS-MEDIA.zip"
-          test -s "$MEDIA"
-          unzip -t "$MEDIA"
-          unzip -q "$MEDIA" -d "$SOURCE"
-          test -s "$SOURCE/pubspec.yaml"
+          for ENTRY in admin assets database docs email_templates lib platform public-web test tool pubspec.yaml README.md codemagic.yaml; do
+            test -e "$CM_BUILD_DIR/$ENTRY"
+            cp -R "$CM_BUILD_DIR/$ENTRY" "$SOURCE/$ENTRY"
+          done
+          test -s "$SOURCE/docs/R63_LOCAL_BACKGROUND_CHANGES_AR.md"
+          test -s "$SOURCE/test/scene_background_contract_test.dart"
+          test -s "$SOURCE/lib/widgets/touch_style.dart"
+          test -s "$SOURCE/test/touch_style_test.dart"
+          test -s "$SOURCE/test/wilaya_picker_test.dart"
+          for ASSET in assets/optimized/fanbus-logo.png assets/optimized/supporter-background.jpg assets/optimized/owner-background.jpg assets/fonts/Tajawal-Regular.ttf; do
+            test -s "$SOURCE/$ASSET"
+          done
           cd "$SOURCE"
+          bash tool/restore_shared_assets.sh "$SOURCE"
           dart tool/check_configuration.dart
           dart tool/check_release_readiness.dart "$SOURCE"
-          bash tool/restore_shared_assets.sh "$SOURCE"
-      - name: Prepare and check the public website without deployment
+          mkdir -p "$CM_BUILD_DIR/fanbus_build_results" "$CM_BUILD_DIR/fanbus_artifacts"
+      - name: Validate website scripts and run regression tests
         script: |
           set -eu
-          SOURCE="$CM_BUILD_DIR/fanbus_source_r61"
+          cd "$CM_BUILD_DIR/fanbus_complete/public-web"
           RESULTS="$CM_BUILD_DIR/fanbus_build_results"
-          mkdir -p "$RESULTS"
-          cd "$SOURCE/public-web"
           find . -type f \( -name '*.js' -o -name '*.mjs' \) -print > "$RESULTS/web-scripts.txt"
           while IFS= read -r SCRIPT; do node --check "$SCRIPT"; done < "$RESULTS/web-scripts.txt"
-          node --test tests/owner-confirmation.test.mjs tests/map-config.test.mjs > "$RESULTS/web-tests.log" 2>&1 || { cat "$RESULTS/web-tests.log"; exit 1; }
-          cat "$RESULTS/web-tests.log"
-          node build-config.mjs
-          node package-site.mjs "$CM_BUILD_DIR/fanbus_public_web_r61"
-          mkdir -p "$CM_BUILD_DIR/fanbus_artifacts"
-          cd "$CM_BUILD_DIR/fanbus_public_web_r61"
-          zip -qr "$CM_BUILD_DIR/fanbus_artifacts/FANBUS-public-web.zip" .
-          unzip -t "$CM_BUILD_DIR/fanbus_artifacts/FANBUS-public-web.zip"
-      - name: Create isolated Android project from the complete source
+          if node --test tests/owner-confirmation.test.mjs tests/map-config.test.mjs tests/tracking.test.mjs tests/owner-onboarding.test.mjs > "$RESULTS/web-tests.log" 2>&1; then
+            cat "$RESULTS/web-tests.log"
+          else
+            cat "$RESULTS/web-tests.log"
+            exit 1
+          fi
+      - name: Create Android project from the checked complete source
         script: |
           set -eu
-          SOURCE="$CM_BUILD_DIR/fanbus_source_r61"
-          APP="$CM_BUILD_DIR/fanbus_android_r61"
+          SOURCE="$CM_BUILD_DIR/fanbus_complete"
+          APP="$CM_BUILD_DIR/fanbus_android"
           test ! -e "$APP"
           flutter create --empty --platforms=android --project-name=fanbus "$APP"
           cp "$SOURCE/pubspec.yaml" "$APP/pubspec.yaml"
@@ -163,10 +71,10 @@ workflows:
           cd "$APP"
           flutter --version
           flutter pub get
-      - name: Keep analysis and test failure reporting before APK generation
+      - name: Analyze and run all tests before producing an APK
         script: |
           set -eu
-          cd "$CM_BUILD_DIR/fanbus_android_r61"
+          cd "$CM_BUILD_DIR/fanbus_android"
           RESULTS="$CM_BUILD_DIR/fanbus_build_results"
           set +e
           flutter analyze --no-fatal-infos lib test > "$RESULTS/analyze.log" 2>&1
@@ -182,22 +90,27 @@ workflows:
           test "$ANALYZE_STATUS" -eq 0
           test "$TEST_STATUS" -eq 0
         test_report: fanbus_build_results/flutter.json
-      - name: Build internal-test release APKs for each Android architecture
+      - name: Build one universal internal-test APK
         script: |
           set -eu
-          cd "$CM_BUILD_DIR/fanbus_source_r61"
-          dart tool/check_configuration.dart
-          cd "$CM_BUILD_DIR/fanbus_android_r61"
-          flutter build apk --release --split-per-abi \
+          cd "$CM_BUILD_DIR/fanbus_android"
+          flutter build apk --release \
             --dart-define="FANBUS_SUPABASE_URL=$FANBUS_SUPABASE_URL" \
             --dart-define="FANBUS_PUBLISHABLE_KEY=$FANBUS_PUBLISHABLE_KEY" \
             --dart-define="FANBUS_MAP_TILE_URL=$FANBUS_MAP_TILE_URL" \
             --dart-define="FANBUS_MAP_ATTRIBUTION=$FANBUS_MAP_ATTRIBUTION"
-          for ABI in armeabi-v7a arm64-v8a x86_64; do
-            test -s "build/app/outputs/flutter-apk/app-$ABI-release.apk"
-          done
+          test -s build/app/outputs/flutter-apk/app-release.apk
+      - name: Prepare public website files without publishing
+        script: |
+          set -eu
+          cd "$CM_BUILD_DIR/fanbus_complete/public-web"
+          node build-config.mjs
+          node package-site.mjs "$CM_BUILD_DIR/fanbus_public_web"
+          cd "$CM_BUILD_DIR/fanbus_public_web"
+          zip -qr "$CM_BUILD_DIR/fanbus_artifacts/FANBUS-public-web.zip" .
+          unzip -t "$CM_BUILD_DIR/fanbus_artifacts/FANBUS-public-web.zip"
     artifacts:
-      - fanbus_android_r61/build/app/outputs/flutter-apk/*.apk
+      - fanbus_android/build/app/outputs/flutter-apk/app-release.apk
       - fanbus_artifacts/FANBUS-public-web.zip
       - fanbus_build_results/analyze.log
       - fanbus_build_results/flutter.json
