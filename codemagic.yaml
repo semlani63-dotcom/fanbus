@@ -1,4 +1,4 @@
-# Upload this YAML as codemagic.yaml beside FANBUS-COMPLETE-r79-zip-build-k4m8.zip.
+# Upload this YAML as codemagic.yaml beside FANBUS-COMPLETE-r80-web-shell-v7n2.zip.
 # Produces an internal-test universal APK and public website files, never deploys.
 workflows:
   fanbus-android:
@@ -20,7 +20,7 @@ workflows:
         script: |
           set -eu
           SOURCE="$CM_BUILD_DIR/fanbus_complete"
-          ARCHIVE="$CM_BUILD_DIR/FANBUS-COMPLETE-r79-zip-build-k4m8.zip"
+          ARCHIVE="$CM_BUILD_DIR/FANBUS-COMPLETE-r80-web-shell-v7n2.zip"
           test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
           test ! -e "$SOURCE"
